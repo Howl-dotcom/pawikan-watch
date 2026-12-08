@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pawikan Watch</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;color:#17303a;background:#f3f7f8}
+header{background:#0b5563;color:#fff;padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+header nav{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}header button{background:#ffffff22;color:#fff;border:0;padding:6px 10px;border-radius:6px;cursor:pointer}header button.on{background:#fff;color:#0b5563}
+main{max-width:1100px;margin:auto;padding:14px}section{background:#fff;border-radius:10px;padding:14px;box-shadow:0 1px 3px #0002}
+label{display:block;margin:8px 0 2px;font-weight:600}input,select,textarea,button{font:inherit}input,select,textarea{width:100%;padding:8px;border:1px solid #9bb;border-radius:6px}
+.btn{background:#0b5563;color:#fff;border:0;border-radius:6px;padding:9px 14px;cursor:pointer;margin:8px 6px 0 0}.btn.alt{background:#5a7a82}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.note{color:#456;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px;border-bottom:1px solid #dde;text-align:left;vertical-align:top}td input,td select{padding:3px;width:auto;max-width:130px}
+.t4{background:#c62828}.t3{background:#ef6c00}.t2{background:#f9a825;color:#222}.t1{background:#2e7d32}.tag{color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;font-size:12px;white-space:nowrap}
+.w{background:#fff3cd;padding:2px 6px;border-radius:6px;font-size:12px}#map{height:300px;border-radius:8px;margin-bottom:10px}#msg{margin:8px 0;font-weight:600;color:#0b5563}
+.scroll{overflow-x:auto}pre{background:#eef;padding:8px;border-radius:6px;overflow:auto}
+</style></head><body>
+<header><b>🐢 Pawikan Watch</b><span id="net" class="w"></span><nav id="nav"></nav></header>
+<main><div id="msg"></div>
+
+<section id="v-report">
+ <h3>Report a marine turtle incident</h3><p class="note">Works offline: the report is saved on this device first and sent automatically when a connection returns.</p>
+ <div class="row">
+  <div><label>Incident type</label><select id="f-type"></select></div>
+  <div><label>Animal condition</label><select id="f-cond"></select></div>
+  <div><label>Urgency</label><select id="f-urg"></select></div>
+  <div><label>Observed threat</label><select id="f-thr"></select></div>
+  <div><label>Latitude</label><input id="f-lat" inputmode="decimal"></div>
+  <div><label>Longitude</label><input id="f-lng" inputmode="decimal"></div>
+ </div>
+ <button class="btn alt" id="gps" type="button">📍 Use my GPS</button>
+ <label>Notes</label><textarea id="f-notes" rows="3" placeholder="What do you see? Size, gear, location landmarks…"></textarea>
+ <label>Your name / contact (optional)</label><input id="f-name">
+ <button class="btn" id="send" type="button">Save &amp; send report</button>
+ <p class="note">Pending on this device: <b id="pend">0</b></p>
+ <details><summary>SMS fallback (cellular signal, no data)</summary>
+  <p class="note">Text <b>PW &lt;type&gt; &lt;condition&gt; &lt;urgency&gt; &lt;threat&gt; &lt;lat,lng or -&gt; &lt;note&gt;</b> to the project number. Example: <code>PW 4 2 1 2 13.58,124.23 net on flipper</code><br>
+  Type 1 sighting 2 live stranding 3 dead stranding 4 entanglement/injury 5 poaching · Condition 0 unknown 1 critical 2 injured 3 weak 4 healthy 5 dead · Urgency 1 immediate 2 hours 3 routine · Threat 1 ongoing 2 exposure 3 none</p>
+  <input id="sms" placeholder="Paste an SMS to test the parser"><button class="btn alt" id="smsgo" type="button">Parse &amp; queue as SMS report (simulation)</button><pre id="smsout" hidden></pre>
+ </details>
+</section>
+
+<section id="v-login" hidden><h3>Coordinator login</h3>
+ <div class="row"><div><label>Email</label><input id="em" type="email"></div><div><label>Password</label><input id="pw" type="password"></div></div>
+ <button class="btn" id="login" type="button">Sign in</button></section>
+
+<section id="v-dash" hidden><h3>Ranked incident queue</h3>
+ <div class="row"><div><label>Records</label><select id="flab"><option value="field">Field (actual)</option><option value="historical">Historical</option><option value="simulated">Simulated</option></select></div>
+ <div><label>Status</label><select id="fstat"><option value="open">Open only</option><option value="all">All</option></select></div></div>
+ <button class="btn alt" id="refresh" type="button">↻ Refresh</button>
+ <div id="map"></div><div class="scroll"><table><thead><tr><th>#</th><th>Tier</th><th>PIPS</th><th>Incident</th><th>Age</th><th>Flags</th><th>Status</th><th>Assign</th><th>Override</th></tr></thead><tbody id="q"></tbody></table></div></section>
+
+<section id="v-set" hidden><h3>Criteria weights (AHP) &amp; scoring settings</h3>
+ <p class="note">One expert per line: six pairwise judgments (Saaty 1–9, fractions allowed) for type:condition, type:urgency, type:threat, condition:urgency, condition:threat, urgency:threat. A value above 1 means the first criterion is more important. Experts are combined by geometric mean. The lines below are <b>examples only</b>; enter the panel's actual judgments.</p>
+ <textarea id="ahp" rows="4">1/2 2 2 3 3 1
+1/3 2 3 3 4 1
+1/2 3 2 2 3 1/2</textarea>
+ <div class="row"><div><label>α (waiting-time factor)</label><input id="alpha" type="number" step="0.05"></div><div><label>T_max (hours)</label><input id="tmax" type="number"></div>
+ <div><label>Tier cut-offs: Critical / High / Moderate</label><input id="cuts" placeholder="75,50,25"></div></div>
+ <button class="btn alt" id="calc" type="button">Compute weights</button><button class="btn" id="save" type="button">Save settings</button><pre id="ahpout"></pre></section>
+
+<section id="v-eval" hidden><h3>PIPS evaluation (scenario bank)</h3>
+ <p class="note">Scenarios are records labelled <b>historical</b> or <b>simulated</b> with an expert tier. The seed button adds 12 <b>illustrative</b> simulated scenarios so you can test the screen; replace their expert tiers with the panel's real, independent labels before reporting any result.</p>
+ <button class="btn alt" id="seed" type="button">Add 12 illustrative simulated scenarios</button><button class="btn" id="run" type="button">Run evaluation</button><div class="scroll" id="evout"></div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="config.js"></script><script src="logic.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const msg=t=>$('#msg').textContent=t;
+let sb=null;try{sb=supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY)}catch(e){}
+let user=null,REP=[],cfg=JSON.parse(JSON.stringify(PW.DEFAULTS)),map,layer;
+const opt=o=>Object.entries(o).map(([k,v])=>`<option value="${k}">${v.l}</option>`).join('');
+$('#f-type').innerHTML=opt(PW.TYPES);$('#f-cond').innerHTML=opt(PW.CONDS);$('#f-urg').innerHTML=opt(PW.URGS);$('#f-thr').innerHTML=opt(PW.THREATS);
+$('#f-cond').value='unknown';
+
+/* ---------- offline-first queue (IndexedDB, durable on-device database) ---------- */
+const DB=new Promise((res,rej)=>{const r=indexedDB.open('pawikan',1);r.onupgradeneeded=()=>r.result.createObjectStore('q',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const tx=async(m,f)=>{const d=await DB;return new Promise((res,rej)=>{const t=d.transaction('q',m),q=f(t.objectStore('q'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})};
+const qAll=()=>tx('readonly',s=>s.getAll()),qPut=r=>tx('readwrite',s=>s.put(r)),qDel=id=>tx('readwrite',s=>s.delete(id));
+async function net(){let n=0;try{n=(await qAll()).length}catch(e){}$('#net').textContent=(navigator.onLine?'● online':'○ offline')+' · '+n+' pending';$('#pend').textContent=n}
+let syncing=false;
+async function sync(){await net();if(syncing)return;let q=[];try{q=await qAll()}catch(e){return}if(!q.length||!navigator.onLine||!sb)return;
+ syncing=true;let sent=0,err=null;
+ for(const r of q){const {error}=await sb.from('reports').insert({...r,status:'new'});   // plain insert; a duplicate id (23505) means it already arrived
+  if(!error||error.code==='23505'){await qDel(r.id);sent++}else{err=error;break}}
+ syncing=false;if(err)msg('Will retry sync: '+err.message);else if(sent)msg('Sent '+sent+' report(s).');net()}
+async function enqueue(r){try{await qPut(r);navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){return msg('Could not save on this device: '+e.message)}
+ msg(navigator.onLine?'Saved. Sending…':'Saved on this device. It will be sent when you are back online.');net();sync()}
+async function migrateOld(){const o=JSON.parse(localStorage.getItem('pw_q')||'[]');for(const r of o)await qPut(r);if(o.length)localStorage.removeItem('pw_q')}
+addEventListener('online',sync);addEventListener('offline',net);setInterval(sync,20000);
+const num=v=>v===''||isNaN(+v)?null:+v;
+$('#gps').onclick=()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{$('#f-lat').value=p.coords.latitude.toFixed(6);$('#f-lng').value=p.coords.longitude.toFixed(6)},e=>msg('GPS: '+e.message),{enableHighAccuracy:true,timeout:15000}):msg('GPS not available');
+$('#send').onclick=()=>{enqueue({id:crypto.randomUUID(),reported_at:new Date().toISOString(),incident_type:$('#f-type').value,animal_condition:$('#f-cond').value,urgency:$('#f-urg').value,threat:$('#f-thr').value,lat:num($('#f-lat').value),lng:num($('#f-lng').value),notes:$('#f-notes').value||null,reporter_name:$('#f-name').value||null,source:'app',record_label:'field'});
+$('#f-notes').value=''};
+$('#smsgo').onclick=()=>{const p=PW.parseSMS($('#sms').value);$('#smsout').hidden=false;$('#smsout').textContent=p?JSON.stringify(p,null,1):'Could not parse. Check the format above.';
+ if(p)enqueue({id:crypto.randomUUID(),reported_at:new Date().toISOString(),...p,reporter_name:'SMS-SIM',source:'sms',record_label:'field'})};
+
+/* ---------- navigation & auth ---------- */
+function show(v){for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!=='v-'+v;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='dash'){initMap();render()}}
+function nav(){const t=[['report','Report']];if(user)t.push(['dash','Dashboard'],['set','Weights'],['eval','Evaluation']);t.push(user?['out','Sign out']:['login','Coordinator']);
+ $('#nav').innerHTML=t.map(([v,l])=>`<button data-v="${v}">${l}</button>`).join('')}
+$('#nav').onclick=async e=>{const v=e.target.dataset.v;if(!v)return;if(v==='out'){await sb.auth.signOut();user=null;nav();return show('report')}show(v)};
+$('#login').onclick=async()=>{const {data,error}=await sb.auth.signInWithPassword({email:$('#em').value,password:$('#pw').value});if(error)return msg(error.message);user=data.user;nav();await loadAll();show('dash');msg('')};
+
+/* ---------- data ---------- */
+async function loadAll(){const [r,s]=await Promise.all([sb.from('reports').select('*').order('reported_at',{ascending:false}).limit(2000),sb.from('settings').select('*').eq('id',1).single()]);
+ if(r.error)return msg(r.error.message);REP=r.data;
+ if(s.data){cfg={weights:s.data.weights,alpha:+s.data.alpha,tmaxH:+s.data.tmax_h,cuts:s.data.cuts};$('#alpha').value=cfg.alpha;$('#tmax').value=cfg.tmaxH;$('#cuts').value=cfg.cuts.join(',')}}
+async function upd(id,patch){const {error}=await sb.from('reports').update(patch).eq('id',id);if(error)return alert(error.message);Object.assign(REP.find(r=>r.id===id),patch);render()}
+$('#refresh').onclick=async()=>{await loadAll();render()};setInterval(()=>{if(user&&!$('#v-dash').hidden)$('#refresh').click()},30000);
+
+/* ---------- dashboard ---------- */
+function initMap(){if(map)return setTimeout(()=>map.invalidateSize(),50);map=L.map('map').setView([13.58,124.23],10);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map)}
+const COL={4:'#c62828',3:'#ef6c00',2:'#f9a825',1:'#2e7d32'},NM={type:'Type',cond:'Condition',urg:'Urgency',thr:'Threat'};
+function age(h){return h<1?Math.round(h*60)+' min':h<48?h.toFixed(1)+' h':(h/24).toFixed(1)+' d'}
+function render(){if(!user)return;const lab=$('#flab').value,open=$('#fstat').value==='open',now=Date.now();
+ let rows=REP.filter(r=>r.record_label===lab&&(!open||!['resolved','closed','duplicate'].includes(r.status)));
+ const D=PW.dups(rows);rows.forEach(r=>{r._h=(now-new Date(r.reported_at))/36e5;r._s=PW.score(r,cfg,r._h);r._t=r.override_tier||r._s.tier});
+ rows.sort((a,b)=>b._t-a._t||b._s.pips-a._s.pips);layer&&layer.clearLayers();
+ $('#q').innerHTML=rows.map((r,i)=>{const s=r._s,bd=s.parts.map(p=>`${NM[p.k]}: ${(p.w*100).toFixed(0)}% × ${p.s} = ${(p.w*p.s).toFixed(3)}`).join('<br>')+`<br>Waiting factor A(t) = ${s.A.toFixed(2)}`;
+  if(r.lat!=null&&layer)L.circleMarker([r.lat,r.lng],{radius:9,color:COL[r._t],fillOpacity:.8}).bindPopup(`${esc(PW.TYPES[r.incident_type].l)}<br>${PW.TIERS[r._t]} · ${s.pips.toFixed(0)}`).addTo(layer);
+  return `<tr data-id="${r.id}"><td>${i+1}</td><td><span class="tag t${r._t}">${PW.TIERS[r._t]}</span>${r.override_tier?`<div class="note">override: ${esc(r.override_reason)}</div>`:''}</td>
+  <td><details><summary><b>${s.pips.toFixed(0)}</b></summary><div class="note">${bd}</div></details></td>
+  <td>${esc(PW.TYPES[r.incident_type].l)}<br><span class="note">${esc(PW.CONDS[r.animal_condition].l)} · ${esc(PW.URGS[r.urgency].l)} · ${esc(PW.THREATS[r.threat].l)}${r.notes?'<br>'+esc(r.notes):''}</span></td>
+  <td>${age(r._h)}<br><span class="note">${r.source}</span></td>
+  <td>${s.verify?'<span class="w">verify</span> ':''}${D[r.id]?`<span class="w">possible duplicate</span> <button data-a="dup" data-o="${D[r.id]}">confirm</button>`:''}</td>
+  <td><select data-a="status">${['new','assigned','en_route','resolved','closed','duplicate'].map(x=>`<option ${x===r.status?'selected':''}>${x}</option>`).join('')}</select></td>
+  <td><input data-a="assign" value="${esc(r.assigned_to||'')}" placeholder="responder"></td>
+  <td><select data-a="ovr"><option value="">auto</option>${[4,3,2,1].map(t=>`<option value="${t}" ${r.override_tier===t?'selected':''}>${PW.TIERS[t]}</option>`).join('')}</select></td></tr>`}).join('')||'<tr><td colspan="9">No records.</td></tr>'}
+$('#q').onchange=e=>{const tr=e.target.closest('tr'),id=tr?.dataset.id,a=e.target.dataset.a;if(!id)return;
+ if(a==='status')upd(id,{status:e.target.value});else if(a==='assign'){const p={assigned_to:e.target.value};if(e.target.value&&REP.find(r=>r.id===id).status==='new')p.status='assigned';upd(id,p)}
+ else if(a==='ovr'){if(!e.target.value)return upd(id,{override_tier:null,override_reason:null});const why=prompt('Reason for override (recorded):');if(!why)return render();upd(id,{override_tier:+e.target.value,override_reason:why})}};
+$('#q').onclick=e=>{if(e.target.dataset.a==='dup'&&confirm('Mark this as a duplicate of the earlier report?'))upd(e.target.closest('tr').dataset.id,{status:'duplicate',dup_of:e.target.dataset.o})};
+$('#flab').onchange=$('#fstat').onchange=render;
+
+/* ---------- AHP & settings ---------- */
+let AH=null;
+$('#calc').onclick=()=>{try{AH=PW.ahp($('#ahp').value);const w=AH.weights;$('#ahpout').textContent=`Experts: ${AH.experts}\nWeights → Type ${w.type.toFixed(3)} · Condition ${w.cond.toFixed(3)} · Urgency ${w.urg.toFixed(3)} · Threat ${w.thr.toFixed(3)}\nλmax ${AH.lam.toFixed(3)} · CI ${AH.ci.toFixed(3)} · CR ${AH.cr.toFixed(3)} ${AH.cr<=0.10?'✔ acceptable (≤ 0.10)':'✖ inconsistent: revisit judgments with the experts'}`}catch(e){$('#ahpout').textContent=e.message}};
+$('#save').onclick=async()=>{const cuts=$('#cuts').value.split(',').map(Number);if(cuts.length!==3||cuts.some(isNaN))return msg('Cut-offs need 3 numbers, e.g. 75,50,25');
+ if(!AH)return msg('Compute the weights first.');if(AH.cr>0.10&&!confirm('CR is above 0.10. Save anyway?'))return;
+ const row={id:1,weights:AH.weights,alpha:+$('#alpha').value,tmax_h:+$('#tmax').value,cuts,cr:AH.cr,updated_at:new Date().toISOString()};
+ const {error}=await sb.from('settings').upsert(row);if(error)return msg(error.message);cfg={weights:row.weights,alpha:row.alpha,tmaxH:row.tmax_h,cuts};msg('Settings saved.')};
+
+/* ---------- evaluation ---------- */
+const SEED=[['poaching','injured','immediate','ongoing',4,2],['entanglement_injury','critical','immediate','exposure',4,1],['live_stranding','critical','immediate','exposure',4,3],['entanglement_injury','injured','hours','exposure',3,6],['live_stranding','weak','hours','exposure',3,4],['poaching','healthy','hours','none',3,12],['sighting','healthy','routine','none',1,2],['dead_stranding','dead','routine','none',1,10],['dead_stranding','dead','hours','exposure',2,8],['sighting','injured','hours','none',2,5],['entanglement_injury','weak','routine','exposure',2,20],['sighting','unknown','routine','none',1,1]];
+$('#seed').onclick=async()=>{const rows=SEED.map(s=>({id:crypto.randomUUID(),incident_type:s[0],animal_condition:s[1],urgency:s[2],threat:s[3],expert_tier:s[4],wait_hours:s[5],lat:13.58+Math.random()*.05,lng:124.23+Math.random()*.05,notes:'ILLUSTRATIVE scenario',reporter_name:'SIMULATED',record_label:'simulated',status:'closed'}));
+ const {error}=await sb.from('reports').insert(rows);msg(error?error.message:'12 simulated scenarios added.');await loadAll()};
+$('#run').onclick=async()=>{await loadAll();const rows=REP.filter(r=>r.record_label!=='field'&&r.expert_tier);if(rows.length<4)return $('#evout').innerHTML='<p>Need at least 4 labelled scenarios.</p>';
+ const o=PW.evaluate(rows,cfg),f=x=>x==null||isNaN(x)?'–':x.toFixed(2);
+ $('#evout').innerHTML=`<p class="note">n = ${rows.length} scenarios (reserved-test split and ≥3 independent experts are your responsibility; see README).</p><table><tr><th>Method</th><th>Spearman ρ</th><th>Tier agreement</th><th>Weighted κ</th><th>Critical recall</th></tr>${Object.entries(o).map(([k,v])=>`<tr><td>${k}</td><td>${f(v.rho)}</td><td>${f(v.agree)}</td><td>${f(v.kappa)}</td><td>${f(v.recall)}</td></tr>`).join('')}</table>`};
+
+/* ---------- boot ---------- */
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+(async()=>{nav();show('report');try{await migrateOld()}catch(e){}net();navigator.storage&&navigator.storage.persist&&navigator.storage.persist();if(!sb||CFG.SUPABASE_URL.includes('YOUR-PROJECT'))msg('Setup needed: fill in config.js with your Supabase URL and anon key.');
+ try{const {data}=await sb.auth.getSession();user=data.session?.user||null;nav();if(user&&navigator.onLine)await loadAll()}catch(e){}sync()})();
+</script></body></html>

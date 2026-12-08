@@ -1,74 +1,131 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b5563"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png">
 <title>Pawikan Watch</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;color:#17303a;background:#f3f7f8}
-header{background:#0b5563;color:#fff;padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-header nav{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}header button{background:#ffffff22;color:#fff;border:0;padding:6px 10px;border-radius:6px;cursor:pointer}header button.on{background:#fff;color:#0b5563}
-main{max-width:1100px;margin:auto;padding:14px}section{background:#fff;border-radius:10px;padding:14px;box-shadow:0 1px 3px #0002}
-label{display:block;margin:8px 0 2px;font-weight:600}input,select,textarea,button{font:inherit}input,select,textarea{width:100%;padding:8px;border:1px solid #9bb;border-radius:6px}
-.btn{background:#0b5563;color:#fff;border:0;border-radius:6px;padding:9px 14px;cursor:pointer;margin:8px 6px 0 0}.btn.alt{background:#5a7a82}
-.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.note{color:#456;font-size:13px}
-table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px;border-bottom:1px solid #dde;text-align:left;vertical-align:top}td input,td select{padding:3px;width:auto;max-width:130px}
-.t4{background:#c62828}.t3{background:#ef6c00}.t2{background:#f9a825;color:#222}.t1{background:#2e7d32}.tag{color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;font-size:12px;white-space:nowrap}
-.w{background:#fff3cd;padding:2px 6px;border-radius:6px;font-size:12px}#map{height:300px;border-radius:8px;margin-bottom:10px}#msg{margin:8px 0;font-weight:600;color:#0b5563}
-.scroll{overflow-x:auto}pre{background:#eef;padding:8px;border-radius:6px;overflow:auto}
+:root{--bg:#f3f7f8;--card:#fff;--ink:#17303a;--mut:#5a7a82;--line:#dde6e8;--field:#fff;--pri:#0b5563;--pri2:#1190a6;--acc:#f9a825;--sh:0 8px 24px #0b55631a;--wave:%23f3f7f8}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1b21;--card:#14272f;--ink:#e6f1f3;--mut:#8fb0b8;--line:#23404a;--field:#0f2128;--pri:#1a7f93;--pri2:#2bb3c9;--sh:0 8px 24px #0006;--wave:%230d1b21}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+.ic{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-.2em}.ic.lg{width:36px;height:36px}
+header{position:sticky;top:0;z-index:2000;background:linear-gradient(120deg,var(--pri),var(--pri2));color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 20px}
+header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7c10-8 20-8 30 0s20 8 30 0 20-8 30 0 20 8 30 0v7H0z' fill='%23f3f7f8'/%3E%3C/svg%3E") repeat-x;background-size:120px 14px;animation:wave 8s linear infinite;pointer-events:none}
+.hwrap{max-width:1100px;margin:auto;display:flex;align-items:center;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;line-height:1.15}.logo b{font-size:18px}.logo small{display:block;opacity:.8;font-size:12px}.logo .ic{animation:swim 4s ease-in-out infinite}
+nav{margin-left:auto;display:flex;gap:6px}
+nav button{display:flex;align-items:center;gap:6px;background:#ffffff1f;color:#fff;border:0;padding:8px 14px;border-radius:999px;cursor:pointer;font:inherit;font-size:14px;transition:background .2s,transform .15s}
+nav button:hover{background:#ffffff38}nav button:active{transform:scale(.95)}nav button.on{background:#fff;color:var(--pri)}
+.pill{display:inline-flex;align-items:center;gap:7px;background:#ffffff26;border-radius:999px;padding:4px 11px;font-size:13px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#7cfc9a;animation:pulse 2s infinite}.pill.off .dot{background:#ffb74d;animation:none}
+main{max-width:1100px;margin:auto;padding:20px 16px 48px}
+section{background:var(--card);border-radius:18px;padding:22px;box-shadow:var(--sh);border:1px solid var(--line);animation:rise .45s ease both}
+h3{margin:0 0 6px;display:flex;align-items:center;gap:10px;font-size:21px}h3 .ic{color:var(--pri2);width:26px;height:26px}
+label{display:block;margin:12px 0 5px;font-weight:600;font-size:14px;color:var(--mut)}
+input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;transition:border-color .2s,box-shadow .2s;min-height:46px}
+select{appearance:none;-webkit-appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%237a9aa2' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='m5 9 7 7 7-7'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--pri2);box-shadow:0 0 0 4px #1190a62e}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:4px 14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(120deg,var(--pri),var(--pri2));color:#fff;border:0;border-radius:12px;padding:11px 18px;min-height:46px;margin:14px 8px 0 0;font:inherit;font-weight:600;cursor:pointer;box-shadow:0 6px 16px #0b55633d;transition:transform .15s,box-shadow .2s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 22px #0b55634d}.btn:active{transform:scale(.97)}.btn.alt{background:var(--card);color:var(--pri2);border:1.5px solid var(--pri2);box-shadow:none}
+.btn:hover .ic.go{transform:translateX(4px)}.ic.go{transition:transform .2s}.ic.spin{animation:spin .7s linear}
+.note{color:var(--mut);font-size:14px}.w{background:#fff3cd;color:#664d03;padding:2px 8px;border-radius:8px;font-size:12px;font-weight:600;display:inline-block}
+#msg{display:none}#msg.on{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:12px;padding:11px 14px;margin-bottom:14px;box-shadow:var(--sh);animation:rise .3s ease both;font-weight:600;color:var(--pri2)}
+details{margin-top:14px;background:var(--bg);border-radius:12px;padding:10px 14px}summary{cursor:pointer;font-weight:600;color:var(--pri2)}
+pre{background:var(--bg);padding:12px;border-radius:10px;overflow:auto;white-space:pre-wrap;font-size:13px}
+.scroll{overflow-x:auto}#map{height:320px;border-radius:14px;margin:12px 0;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:14px}th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);text-align:left;padding:8px 6px}td{padding:10px 6px;border-top:1px solid var(--line);vertical-align:top}
+tbody tr{animation:rise .4s ease both;animation-delay:var(--d,0s)}tbody tr:hover{background:var(--bg)}td input,td select{min-height:36px;padding:5px 8px;font-size:14px;width:auto;max-width:150px}td button{border:1px solid var(--pri2);background:none;color:var(--pri2);border-radius:8px;padding:2px 8px;cursor:pointer}
+.tag{color:#fff;padding:3px 10px;border-radius:999px;font-weight:700;font-size:12px;white-space:nowrap;display:inline-block;animation:pop .35s ease both}
+.t4{background:#c62828}.t3{background:#ef6c00}.t2{background:#f9a825;color:#222}.t1{background:#2e7d32}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #7cfc9aaa}70%{box-shadow:0 0 0 8px #7cfc9a00}100%{box-shadow:0 0 0 0 #7cfc9a00}}
+@keyframes swim{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-3px) rotate(5deg)}}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes wave{to{background-position-x:120px}}
+@media(max-width:720px){
+ .logo small{display:none}.hwrap{gap:8px}.pill{margin-left:auto}
+ nav{position:fixed;left:0;right:0;bottom:0;z-index:2000;margin:0;justify-content:space-around;gap:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px #0002}
+ nav button{flex:1;flex-direction:column;gap:2px;font-size:11px;background:none;color:var(--mut);border-radius:12px;padding:6px 4px}nav button.on{background:none;color:var(--pri2)}nav button.on .ic{animation:pop .35s ease}
+ main{padding:16px 12px 100px}section{padding:16px;border-radius:16px}.btn{width:100%;margin-right:0}
+ thead{display:none}table,tbody,tr,td{display:block}tr{border:1px solid var(--line);border-radius:14px;padding:6px 12px;margin-bottom:12px;background:var(--card)}
+ td{display:flex;justify-content:space-between;gap:12px;border:0;padding:6px 0;text-align:right}td::before{content:attr(data-l);color:var(--mut);font-weight:600;text-align:left;flex:none}
+ td input,td select{max-width:60%}#map{height:240px}}
+@media(prefers-color-scheme:dark){header::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7c10-8 20-8 30 0s20 8 30 0 20-8 30 0 20 8 30 0v7H0z' fill='%230d1b21'/%3E%3C/svg%3E")}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
-<header><b>🐢 Pawikan Watch</b><span id="net" class="w"></span><nav id="nav"></nav></header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-turtle" viewBox="0 0 24 24"><ellipse cx="12" cy="13.5" rx="6" ry="5.5"/><path d="M12 8v11M7 11.5l10 4M17 11.5l-10 4"/><circle cx="12" cy="4.5" r="2"/><path d="M6.3 10.5 3 8.5M17.7 10.5 21 8.5M6.5 17 4 19.5M17.5 17 20 19.5"/></symbol>
+<symbol id="i-report" viewBox="0 0 24 24"><path d="M9 4h6l1 2h3v15H5V6h3z"/><path d="M9 12h6M9 16h4"/></symbol>
+<symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+<symbol id="i-set" viewBox="0 0 24 24"><path d="M4 6h9M19 6h1M4 12h3M13 12h7M4 18h11M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+<symbol id="i-eval" viewBox="0 0 24 24"><path d="M5 20v-6M12 20V5M19 20v-9"/></symbol>
+<symbol id="i-login" viewBox="0 0 24 24"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 8l4 4-4 4M14 12H4"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"/></symbol>
+<symbol id="i-sms" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></symbol>
+<symbol id="i-calc" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h0"/></symbol>
+</defs></svg>
+<header><div class="hwrap"><div class="logo"><svg class="ic lg"><use href="#i-turtle"/></svg><div><b>Pawikan Watch</b><small>Marine turtle incident reporting</small></div></div><span id="net" class="pill"></span><nav id="nav"></nav></div></header>
 <main><div id="msg"></div>
 
 <section id="v-report">
- <h3>Report a marine turtle incident</h3><p class="note">Works offline: the report is saved on this device first and sent automatically when a connection returns.</p>
+ <h3><svg class="ic"><use href="#i-report"/></svg>Report a marine turtle incident</h3><p class="note">Works offline: the report is saved on this device first and sent automatically when a connection returns.</p>
  <div class="row">
-  <div><label>Incident type</label><select id="f-type"></select></div>
-  <div><label>Animal condition</label><select id="f-cond"></select></div>
-  <div><label>Urgency</label><select id="f-urg"></select></div>
-  <div><label>Observed threat</label><select id="f-thr"></select></div>
-  <div><label>Latitude</label><input id="f-lat" inputmode="decimal"></div>
-  <div><label>Longitude</label><input id="f-lng" inputmode="decimal"></div>
+  <div><label for="f-type">Incident type</label><select id="f-type"></select></div>
+  <div><label for="f-cond">Animal condition</label><select id="f-cond"></select></div>
+  <div><label for="f-urg">Urgency</label><select id="f-urg"></select></div>
+  <div><label for="f-thr">Observed threat</label><select id="f-thr"></select></div>
+  <div><label for="f-lat">Latitude</label><input id="f-lat" inputmode="decimal"></div>
+  <div><label for="f-lng">Longitude</label><input id="f-lng" inputmode="decimal"></div>
  </div>
- <button class="btn alt" id="gps" type="button">📍 Use my GPS</button>
- <label>Notes</label><textarea id="f-notes" rows="3" placeholder="What do you see? Size, gear, location landmarks…"></textarea>
- <label>Your name / contact (optional)</label><input id="f-name">
- <button class="btn" id="send" type="button">Save &amp; send report</button>
+ <button class="btn alt" id="gps" type="button"><svg class="ic"><use href="#i-pin"/></svg>Use my GPS</button>
+ <label for="f-notes">Notes</label><textarea id="f-notes" rows="3" placeholder="What do you see? Size, gear, location landmarks…"></textarea>
+ <label for="f-name">Your name / contact (optional)</label><input id="f-name">
+ <button class="btn" id="send" type="button"><svg class="ic go"><use href="#i-send"/></svg>Save &amp; send report</button>
  <p class="note">Pending on this device: <b id="pend">0</b></p>
- <details><summary>SMS fallback (cellular signal, no data)</summary>
+ <details><summary><svg class="ic"><use href="#i-sms"/></svg> SMS fallback (cellular signal, no data)</summary>
   <p class="note">Text <b>PW &lt;type&gt; &lt;condition&gt; &lt;urgency&gt; &lt;threat&gt; &lt;lat,lng or -&gt; &lt;note&gt;</b> to the project number. Example: <code>PW 4 2 1 2 13.58,124.23 net on flipper</code><br>
   Type 1 sighting 2 live stranding 3 dead stranding 4 entanglement/injury 5 poaching · Condition 0 unknown 1 critical 2 injured 3 weak 4 healthy 5 dead · Urgency 1 immediate 2 hours 3 routine · Threat 1 ongoing 2 exposure 3 none</p>
-  <input id="sms" placeholder="Paste an SMS to test the parser"><button class="btn alt" id="smsgo" type="button">Parse &amp; queue as SMS report (simulation)</button><pre id="smsout" hidden></pre>
+  <input id="sms" placeholder="Paste an SMS to test the parser"><button class="btn alt" id="smsgo" type="button"><svg class="ic"><use href="#i-sms"/></svg>Parse &amp; queue as SMS report (simulation)</button><pre id="smsout" hidden></pre>
  </details>
 </section>
 
-<section id="v-login" hidden><h3>Coordinator login</h3>
- <div class="row"><div><label>Email</label><input id="em" type="email"></div><div><label>Password</label><input id="pw" type="password"></div></div>
- <button class="btn" id="login" type="button">Sign in</button></section>
+<section id="v-login" hidden><h3><svg class="ic"><use href="#i-login"/></svg>Coordinator login</h3>
+ <div class="row"><div><label for="em">Email</label><input id="em" type="email" autocomplete="username"></div><div><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password"></div></div>
+ <button class="btn" id="login" type="button"><svg class="ic go"><use href="#i-login"/></svg>Sign in</button></section>
 
-<section id="v-dash" hidden><h3>Ranked incident queue</h3>
- <div class="row"><div><label>Records</label><select id="flab"><option value="field">Field (actual)</option><option value="historical">Historical</option><option value="simulated">Simulated</option></select></div>
- <div><label>Status</label><select id="fstat"><option value="open">Open only</option><option value="all">All</option></select></div></div>
- <button class="btn alt" id="refresh" type="button">↻ Refresh</button>
+<section id="v-dash" hidden><h3><svg class="ic"><use href="#i-dash"/></svg>Ranked incident queue</h3>
+ <div class="row"><div><label for="flab">Records</label><select id="flab"><option value="field">Field (actual)</option><option value="historical">Historical</option><option value="simulated">Simulated</option></select></div>
+ <div><label for="fstat">Status</label><select id="fstat"><option value="open">Open only</option><option value="all">All</option></select></div></div>
+ <button class="btn alt" id="refresh" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button>
  <div id="map"></div><div class="scroll"><table><thead><tr><th>#</th><th>Tier</th><th>PIPS</th><th>Incident</th><th>Age</th><th>Flags</th><th>Status</th><th>Assign</th><th>Override</th></tr></thead><tbody id="q"></tbody></table></div></section>
 
-<section id="v-set" hidden><h3>Criteria weights (AHP) &amp; scoring settings</h3>
+<section id="v-set" hidden><h3><svg class="ic"><use href="#i-set"/></svg>Criteria weights (AHP) &amp; scoring settings</h3>
  <p class="note">One expert per line: six pairwise judgments (Saaty 1–9, fractions allowed) for type:condition, type:urgency, type:threat, condition:urgency, condition:threat, urgency:threat. A value above 1 means the first criterion is more important. Experts are combined by geometric mean. The lines below are <b>examples only</b>; enter the panel's actual judgments.</p>
  <textarea id="ahp" rows="4">1/2 2 2 3 3 1
 1/3 2 3 3 4 1
 1/2 3 2 2 3 1/2</textarea>
- <div class="row"><div><label>α (waiting-time factor)</label><input id="alpha" type="number" step="0.05"></div><div><label>T_max (hours)</label><input id="tmax" type="number"></div>
- <div><label>Tier cut-offs: Critical / High / Moderate</label><input id="cuts" placeholder="75,50,25"></div></div>
- <button class="btn alt" id="calc" type="button">Compute weights</button><button class="btn" id="save" type="button">Save settings</button><pre id="ahpout"></pre></section>
+ <div class="row"><div><label for="alpha">α (waiting-time factor)</label><input id="alpha" type="number" step="0.05"></div><div><label for="tmax">T_max (hours)</label><input id="tmax" type="number"></div>
+ <div><label for="cuts">Tier cut-offs: Critical / High / Moderate</label><input id="cuts" placeholder="75,50,25"></div></div>
+ <button class="btn alt" id="calc" type="button"><svg class="ic"><use href="#i-calc"/></svg>Compute weights</button><button class="btn" id="save" type="button"><svg class="ic"><use href="#i-save"/></svg>Save settings</button><pre id="ahpout"></pre></section>
 
-<section id="v-eval" hidden><h3>PIPS evaluation (scenario bank)</h3>
+<section id="v-eval" hidden><h3><svg class="ic"><use href="#i-eval"/></svg>PIPS evaluation (scenario bank)</h3>
  <p class="note">Scenarios are records labelled <b>historical</b> or <b>simulated</b> with an expert tier. The seed button adds 12 <b>illustrative</b> simulated scenarios so you can test the screen; replace their expert tiers with the panel's real, independent labels before reporting any result.</p>
- <button class="btn alt" id="seed" type="button">Add 12 illustrative simulated scenarios</button><button class="btn" id="run" type="button">Run evaluation</button><div class="scroll" id="evout"></div></section>
+ <button class="btn alt" id="seed" type="button"><svg class="ic"><use href="#i-plus"/></svg>Add 12 illustrative scenarios</button><button class="btn" id="run" type="button"><svg class="ic"><use href="#i-play"/></svg>Run evaluation</button><div class="scroll" id="evout"></div></section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="config.js"></script><script src="logic.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const msg=t=>$('#msg').textContent=t;
+const msg=t=>{const m=$('#msg');m.textContent=t;m.classList.toggle('on',!!t)};
 let sb=null;try{sb=supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY)}catch(e){}
 let user=null,REP=[],cfg=JSON.parse(JSON.stringify(PW.DEFAULTS)),map,layer;
 const opt=o=>Object.entries(o).map(([k,v])=>`<option value="${k}">${v.l}</option>`).join('');
@@ -79,7 +136,7 @@ $('#f-cond').value='unknown';
 const DB=new Promise((res,rej)=>{const r=indexedDB.open('pawikan',1);r.onupgradeneeded=()=>r.result.createObjectStore('q',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const tx=async(m,f)=>{const d=await DB;return new Promise((res,rej)=>{const t=d.transaction('q',m),q=f(t.objectStore('q'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})};
 const qAll=()=>tx('readonly',s=>s.getAll()),qPut=r=>tx('readwrite',s=>s.put(r)),qDel=id=>tx('readwrite',s=>s.delete(id));
-async function net(){let n=0;try{n=(await qAll()).length}catch(e){}$('#net').textContent=(navigator.onLine?'● online':'○ offline')+' · '+n+' pending';$('#pend').textContent=n}
+async function net(){let n=0;try{n=(await qAll()).length}catch(e){}$('#net').className='pill '+(navigator.onLine?'on':'off');$('#net').innerHTML='<i class="dot"></i>'+(navigator.onLine?'Online':'Offline')+' · '+n+' pending';$('#pend').textContent=n}
 let syncing=false;
 async function sync(){await net();if(syncing)return;let q=[];try{q=await qAll()}catch(e){return}if(!q.length||!navigator.onLine||!sb)return;
  syncing=true;let sent=0,err=null;
@@ -99,9 +156,10 @@ $('#smsgo').onclick=()=>{const p=PW.parseSMS($('#sms').value);$('#smsout').hidde
 
 /* ---------- navigation & auth ---------- */
 function show(v){for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!=='v-'+v;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v==='dash'){initMap();render()}}
-function nav(){const t=[['report','Report']];if(user)t.push(['dash','Dashboard'],['set','Weights'],['eval','Evaluation']);t.push(user?['out','Sign out']:['login','Coordinator']);
- $('#nav').innerHTML=t.map(([v,l])=>`<button data-v="${v}">${l}</button>`).join('')}
-$('#nav').onclick=async e=>{const v=e.target.dataset.v;if(!v)return;if(v==='out'){await sb.auth.signOut();user=null;nav();return show('report')}show(v)};
+const ICON={report:'i-report',dash:'i-dash',set:'i-set',eval:'i-eval',login:'i-login',out:'i-out'};
+function nav(){const t=[['report','Report']];if(user)t.push(['dash','Dashboard'],['set','Weights'],['eval','Evaluate']);t.push(user?['out','Sign out']:['login','Coordinator']);
+ $('#nav').innerHTML=t.map(([v,l])=>`<button data-v="${v}"><svg class="ic"><use href="#${ICON[v]}"/></svg><span>${l}</span></button>`).join('')}
+$('#nav').onclick=async e=>{const v=e.target.closest('button')?.dataset.v;if(!v)return;if(v==='out'){await sb.auth.signOut();user=null;nav();return show('report')}show(v)};
 $('#login').onclick=async()=>{const {data,error}=await sb.auth.signInWithPassword({email:$('#em').value,password:$('#pw').value});if(error)return msg(error.message);user=data.user;nav();await loadAll();show('dash');msg('')};
 
 /* ---------- data ---------- */
@@ -109,7 +167,7 @@ async function loadAll(){const [r,s]=await Promise.all([sb.from('reports').selec
  if(r.error)return msg(r.error.message);REP=r.data;
  if(s.data){cfg={weights:s.data.weights,alpha:+s.data.alpha,tmaxH:+s.data.tmax_h,cuts:s.data.cuts};$('#alpha').value=cfg.alpha;$('#tmax').value=cfg.tmaxH;$('#cuts').value=cfg.cuts.join(',')}}
 async function upd(id,patch){const {error}=await sb.from('reports').update(patch).eq('id',id);if(error)return alert(error.message);Object.assign(REP.find(r=>r.id===id),patch);render()}
-$('#refresh').onclick=async()=>{await loadAll();render()};setInterval(()=>{if(user&&!$('#v-dash').hidden)$('#refresh').click()},30000);
+$('#refresh').onclick=async()=>{const i=$('#refresh svg');i.classList.add('spin');await loadAll();render();setTimeout(()=>i.classList.remove('spin'),700)};setInterval(()=>{if(user&&!$('#v-dash').hidden)$('#refresh').click()},30000);
 
 /* ---------- dashboard ---------- */
 function initMap(){if(map)return setTimeout(()=>map.invalidateSize(),50);map=L.map('map').setView([13.58,124.23],10);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map)}
@@ -128,7 +186,8 @@ function render(){if(!user)return;const lab=$('#flab').value,open=$('#fstat').va
   <td>${s.verify?'<span class="w">verify</span> ':''}${D[r.id]?`<span class="w">possible duplicate</span> <button data-a="dup" data-o="${D[r.id]}">confirm</button>`:''}</td>
   <td><select data-a="status">${['new','assigned','en_route','resolved','closed','duplicate'].map(x=>`<option ${x===r.status?'selected':''}>${x}</option>`).join('')}</select></td>
   <td><input data-a="assign" value="${esc(r.assigned_to||'')}" placeholder="responder"></td>
-  <td><select data-a="ovr"><option value="">auto</option>${[4,3,2,1].map(t=>`<option value="${t}" ${r.override_tier===t?'selected':''}>${PW.TIERS[t]}</option>`).join('')}</select></td></tr>`}).join('')||'<tr><td colspan="9">No records.</td></tr>'}
+  <td><select data-a="ovr"><option value="">auto</option>${[4,3,2,1].map(t=>`<option value="${t}" ${r.override_tier===t?'selected':''}>${PW.TIERS[t]}</option>`).join('')}</select></td></tr>`}).join('')||'<tr><td colspan="9">No records.</td></tr>';decorate()}
+function decorate(){const H=['#','Tier','PIPS','Incident','Age','Flags','Status','Assign','Override'];$('#q').querySelectorAll('tr').forEach((tr,i)=>{tr.style.setProperty('--d',i*35+'ms');[...tr.children].forEach((td,j)=>td.dataset.l=H[j])})}
 $('#q').onchange=e=>{const tr=e.target.closest('tr'),id=tr?.dataset.id,a=e.target.dataset.a;if(!id)return;
  if(a==='status')upd(id,{status:e.target.value});else if(a==='assign'){const p={assigned_to:e.target.value};if(e.target.value&&REP.find(r=>r.id===id).status==='new')p.status='assigned';upd(id,p)}
  else if(a==='ovr'){if(!e.target.value)return upd(id,{override_tier:null,override_reason:null});const why=prompt('Reason for override (recorded):');if(!why)return render();upd(id,{override_tier:+e.target.value,override_reason:why})}};
@@ -137,7 +196,7 @@ $('#flab').onchange=$('#fstat').onchange=render;
 
 /* ---------- AHP & settings ---------- */
 let AH=null;
-$('#calc').onclick=()=>{try{AH=PW.ahp($('#ahp').value);const w=AH.weights;$('#ahpout').textContent=`Experts: ${AH.experts}\nWeights → Type ${w.type.toFixed(3)} · Condition ${w.cond.toFixed(3)} · Urgency ${w.urg.toFixed(3)} · Threat ${w.thr.toFixed(3)}\nλmax ${AH.lam.toFixed(3)} · CI ${AH.ci.toFixed(3)} · CR ${AH.cr.toFixed(3)} ${AH.cr<=0.10?'✔ acceptable (≤ 0.10)':'✖ inconsistent: revisit judgments with the experts'}`}catch(e){$('#ahpout').textContent=e.message}};
+$('#calc').onclick=()=>{try{AH=PW.ahp($('#ahp').value);const w=AH.weights;$('#ahpout').textContent=`Experts: ${AH.experts}\nWeights → Type ${w.type.toFixed(3)} · Condition ${w.cond.toFixed(3)} · Urgency ${w.urg.toFixed(3)} · Threat ${w.thr.toFixed(3)}\nλmax ${AH.lam.toFixed(3)} · CI ${AH.ci.toFixed(3)} · CR ${AH.cr.toFixed(3)} ${AH.cr<=0.10?'OK: acceptable (≤ 0.10)':'Inconsistent: revisit judgments with the experts'}`}catch(e){$('#ahpout').textContent=e.message}};
 $('#save').onclick=async()=>{const cuts=$('#cuts').value.split(',').map(Number);if(cuts.length!==3||cuts.some(isNaN))return msg('Cut-offs need 3 numbers, e.g. 75,50,25');
  if(!AH)return msg('Compute the weights first.');if(AH.cr>0.10&&!confirm('CR is above 0.10. Save anyway?'))return;
  const row={id:1,weights:AH.weights,alpha:+$('#alpha').value,tmax_h:+$('#tmax').value,cuts,cr:AH.cr,updated_at:new Date().toISOString()};
